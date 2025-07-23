@@ -55,3 +55,62 @@ export async function getUserByClerkId(clerkId) {
     },
   });
 }
+
+export async function getDbUserId() {
+  const { userId: clerkId } = await auth();
+
+  if (!clerkId) throw new Error("Unauthorized");
+
+  const user = await getUserByClerkId(clerkId); //< --- this give us a unique user
+
+  if (!user) throw new Error("User not found");
+
+  return user.id;
+}
+
+// prettier-ignore
+export async function getRandomUsers() {
+  try {
+    const userId = await getDbUserId();
+
+
+
+    //get 3 random users, exclude ourselvers and users that we already followed
+    const randomUsers = await prisma.user.findMany({                     //→ fetches multiple users from the database.
+      where: {                                                           //where: { AND: [...] } → applies multiple filters at the same time.
+        AND: [                                                           // Exclude the current user themselves. // not find themselves
+          { NOT: { id: userId } },                                                        
+          {
+            NOT: {                                                       //NOT find the follower
+              followers: {                                                                          
+                
+                some: {                                                 //some means: Does this user have at least one follower (or related item) that matches this rule?"
+                  
+                  followerId: userId,
+                },
+              },
+            },
+          },
+        ],
+      },
+      select:{                                                      // once we find them take all these  properties
+        id:true,
+        name: true,
+        username: true,
+        image: true,
+        _count:{
+          select:{
+            followers:true,
+
+          }
+        }
+      }, take: 3  // and take on 3 users
+    });
+
+    return randomUsers;
+  } catch (error) {
+    console.log("Error in generating random users", error);
+    return [];
+    
+  }
+}

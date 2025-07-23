@@ -18,6 +18,7 @@ async function Sidebar() {
     return <UnAuthenticatedSidebar />;
   }
 
+  //Post
   const user = await getUserByClerkId(authUser.id); //<--- passing clerk id to find user
 
   if (!user) {
