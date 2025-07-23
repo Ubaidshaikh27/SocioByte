@@ -1,0 +1,168 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+
+//prisma schema
+model User{
+  id String @id @default(cuid())
+  email String @unique
+  username String @unique
+  clerkId String @unique
+  name String?  // ? -> optional
+  bio String?
+  image String?
+  website String?
+  createdAt DateTime @default(now()) //like -> member since 2020
+  updatedAt DateTime @updatedAt
+
+  //Relations one-to-many
+  posts Post[] //one-to-many
+  comments Comment[] //one-to-many
+  likes Like[]     //one-to-many
+
+  followers Follows[] @relation("following") // users who follow this user  (like subsribe to me)
+  following Follows[] @relation("follower")  // users who this user follows (like user who i subscribe )
+
+  notifications Notification[] @relation("userNotifications")         //notications user receives or gets
+  notificationsCreated Notification[] @relation("notificationsCreator")   //notications triggered or created by the user
+
+}
+
+
+model Post{
+  id String @id @default(cuid())
+  authorId String
+  content String?
+  image String?
+  createdAt DateTime @default(now()) //like -> member since 2020
+  updatedAt DateTime @updatedAt
+
+
+//Relations
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  //Cascade delete means delete all post if the authod is deleted
+  comments Comment[] 
+  likes Like[]     
+  notifications Notification[]
+
+
+
+}
+
+
+
+model Comment{
+  id String @id @default(cuid())
+  content String
+  authorId String
+
+  postId String
+  createdAt DateTime @default(now()) 
+  updatedAt DateTime @updatedAt
+
+
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade )
+  notifications Notification[]
+//speed up the query -> this is called composite index
+@@index([authorId, postId]) // will tell db to give us a comment with this authorID and this postID
+
+
+}
+
+
+model Like {
+  id String @id @default(cuid())
+  postId String
+  userId String
+  createdAt DateTime @default(now()) //
+
+
+// Relation
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+    post Post @relation(fields: [postId], references: [id], onDelete: Cascade )
+
+  @@index([userId, postId]) //composite index for faster queries
+
+  @@unique([userId, postId]) // this prevent same user liking post twice -> like user with this userId cannot like this post with this postId
+
+
+}
+
+model Follows{
+  followerId String
+  followingId String
+  createdAt DateTime @default(now()) //
+
+
+    //Relations
+    follower  User @relation("follower", fields: [followerId], references: [id], onDelete: Cascade)
+
+    following User @relation("following", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@index([followerId, followingId]) // for faster queries
+  @@id([followerId, followingId])  // prevent duplicate follows
+
+}
+
+
+
+model Notification{
+
+  id  String @id @default(cuid())
+  userId String
+  creatorId String
+  type NotificationType
+  read Boolean @default(false)
+  postId String?
+  commentId String?
+  createdAt DateTime @default(now())
+
+
+
+  //Realation
+  /*
+  Little explaination
+  user -> this is a field name for current model (Notication model)
+  User -> this is User model (target model) //user model connects to User tabel
+  userNotifications -> Prisma uses this to connect both sides of the relationship
+                    allows the User model to define a related field like notifications: Notification[] @relation("userNotifications").
+  fields: [userId] -> in this table (Notifications) the field userId stores the id of the user who this noticiation belongs to
+  references: [id] → This says that userId points to the id field in the User table.
+
+onDelete: Cascade → If the user gets deleted, then Prisma will automatically delete all notifications that belonged to that user.
+  
+  */                
+  user User @relation("userNotifications", fields: [userId], references: [id], onDelete: Cascade)
+  creator User  @relation("notificationsCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+
+  post Post?  @relation(fields: [postId], references: [id], onDelete: Cascade )
+  //post is the filed in noticiation table, connected to Post(if avaliable), in this post belongs to the user with postId, in reference to the user with (id) in User table 
+
+  comment Comment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+
+@@index([userId, commentId])
+
+}
+
+enum NotificationType {
+  LIKE
+  COMMENT
+  FOLLOW
+}
