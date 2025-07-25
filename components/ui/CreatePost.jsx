@@ -7,7 +7,7 @@ import { Textarea } from "./textarea";
 import { Button } from "./button";
 import { ImageIcon, Loader2Icon, SendIcon } from "lucide-react";
 import { Card, CardContent } from "./card";
-import createPost from "@/actions/post.action";
+import { createPost } from "@/actions/post.action";
 import toast from "react-hot-toast";
 
 function CreatePost() {

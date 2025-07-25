@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { auth, currentUser } from "@clerk/nextjs/server";
+import { revalidatePath } from "next/cache";
 
 export async function syncUser() {
   try {
@@ -59,7 +60,7 @@ export async function getUserByClerkId(clerkId) {
 export async function getDbUserId() {
   const { userId: clerkId } = await auth();
 
-  if (!clerkId) throw new Error("Unauthorized");
+  if (!clerkId) return null;
 
   const user = await getUserByClerkId(clerkId); //< --- this give us a unique user
 
@@ -73,7 +74,7 @@ export async function getRandomUsers() {
   try {
     const userId = await getDbUserId();
 
-
+    if(!userId) return []
 
     //get 3 random users, exclude ourselvers and users that we already followed
     const randomUsers = await prisma.user.findMany({                     //→ fetches multiple users from the database.
@@ -114,3 +115,93 @@ export async function getRandomUsers() {
     
   }
 }
+
+export async function toggleFollow(targetUserId) {
+  try {
+    const userId = await getDbUserId();
+    if (userId) return;
+
+    //Suppose someone clicks the "Follow" button on another user's profile. Before letting them follow,
+    //  you need to check if they’re already following that person, right?
+
+    //You’re asking the database: “Is there already a follow record for this pair of users?”
+    if (userId === targetUserId) throw new Error("You cannot follow yourself");
+
+    /*
+
+      followerId → The person who wants to follow (let’s say you).
+
+      followingId → The person they want to follow (someone else).
+
+      The ( followerId_followingId ) part refers to a composite key( which we made in schema ), 
+      which is a unique combination of two values — meaning, 
+      each pair of follower-following should only appear once in the table.
+     
+      */
+    const existingFollow = await prisma.follows.findUnique({
+      where: {
+        followerId_followingId: {
+          followerId: userId,
+          followingId: targetUserId,
+        },
+      },
+    });
+
+    if (existingFollow) {
+      //unfollow
+      await prisma.follows.delete({
+        where: {
+          followerId_followingId: {
+            followerId: userId,
+            followingId: targetUserId,
+          },
+        },
+      });
+    } else {
+      //follow           <---- Concept: Transaction  = All or Nothing ----->
+
+      await prisma.$transaction([
+        //Create a new "follow" record — meaning one user (userId ) is now following another user(targetUserId).
+
+        prisma.follows.create({
+          data: {
+            followerId: userId,
+            followingId: targetUserId,
+          },
+        }),
+
+        prisma.notification.create({
+          //This creates a notification for the followed user. Hey, someone (userId) just followed you (targetUserId)!
+          data: {
+            type: "FOLLOW",
+            userId: targetUserId, //user being followed
+            creatorId: userId, //user following
+          },
+        }),
+      ]);
+      //If either one fails (like a duplicate follow or DB error), both are cancelled.
+    }
+
+    revalidatePath("/");
+    return { success: true };
+  } catch (error) {
+    console.log("Error in toggleFollow", error);
+    return { success: false, error: "Error togggle follow" };
+  }
+}
+
+/* TRANSACTION
+Imagine you're booking a cab, and you:
+
+Pay the driver,
+
+Update your wallet balance, and
+
+Send a confirmation to your phone.
+
+These 3 things must all succeed together. If any one fails, you want the whole process to be cancelled.
+
+That’s a transaction:
+
+A safe way to group multiple database actions together, so they either all succeed or none happen.
+*/

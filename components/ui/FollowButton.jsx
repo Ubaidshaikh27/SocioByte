@@ -2,6 +2,9 @@
 
 import toast from "react-hot-toast";
 import { Button } from "./button";
+import { useState } from "react";
+import { toggleFollow } from "@/actions/user.action";
+import { Loader2Icon } from "lucide-react";
 
 function FollowButton({ userId }) {
   const [isLoading, setIsLoading] = useState(false);
