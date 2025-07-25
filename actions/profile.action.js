@@ -1,10 +1,11 @@
 "use server";
 
 import { auth } from "@clerk/nextjs/server";
-import prisma from "@/lib/prisma";
+
 // Used to revalidate (refresh) a cached path in Next.js after data changes
 import { revalidatePath } from "next/cache";
 import { getDbUserId } from "./user.action";
+import { prisma } from "@/lib/prisma";
 
 // 🔍 Fetch a user's public profile information using their username
 export async function getProfileByUsername(username) {
