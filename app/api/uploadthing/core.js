@@ -34,37 +34,57 @@
 
 // // Remove this in JS: `satisfies FileRouter` and `export type` — not needed in JavaScript
 
-const { createUploadthing } = require("uploadthing/next");
-const { auth } = require("@clerk/nextjs/server");
+// const { createUploadthing } = require("uploadthing/next");
+// const { auth } = require("@clerk/nextjs/server");
+
+// const f = createUploadthing();
+
+// const ourFileRouter = {
+//   postImage: f({
+//     image: {
+//       maxFileSize: "4MB",
+//       maxFileCount: 1,
+//     },
+//   })
+//     .middleware(async () => {
+//       const { userId } = await auth();
+
+//       if (!userId) {
+//         throw new Error("Unauthorized");
+//       }
+
+//       return { userId };
+//     })
+//     .onUploadComplete(async ({ metadata, file }) => {
+//       try {
+//         console.log("Upload complete for userId:", metadata.userId);
+//         console.log("File URL:", file.url);
+//         return { fileUrl: file.url };
+//       } catch (error) {
+//         console.error("Upload completion error:", error);
+//         throw error;
+//       }
+//     }),
+// };
+
+// module.exports = { ourFileRouter };
+
+import { createUploadthing } from "uploadthing/next";
+import { getAuth } from "@clerk/nextjs/server"; // Changed import
 
 const f = createUploadthing();
 
-const ourFileRouter = {
+export const ourFileRouter = {
   postImage: f({
-    image: {
-      maxFileSize: "4MB",
-      maxFileCount: 1,
-    },
+    image: { maxFileSize: "4MB", maxFileCount: 1 },
   })
-    .middleware(async () => {
-      const { userId } = await auth();
-
-      if (!userId) {
-        throw new Error("Unauthorized");
-      }
-
+    .middleware(async ({ req }) => {
+      // Added req parameter
+      const { userId } = getAuth(req); // Now server-side only
+      if (!userId) throw new Error("Unauthorized");
       return { userId };
     })
-    .onUploadComplete(async ({ metadata, file }) => {
-      try {
-        console.log("Upload complete for userId:", metadata.userId);
-        console.log("File URL:", file.url);
-        return { fileUrl: file.url };
-      } catch (error) {
-        console.error("Upload completion error:", error);
-        throw error;
-      }
+    .onUploadComplete(({ file }) => {
+      return { fileUrl: file.url };
     }),
 };
-
-module.exports = { ourFileRouter };

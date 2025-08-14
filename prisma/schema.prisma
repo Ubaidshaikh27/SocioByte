@@ -25,8 +25,7 @@ model User{
   name String?  // ? -> optional
   bio String?
   image String?
-    location String?
-
+  location String?
   website String?
   createdAt DateTime @default(now()) //like -> member since 2020
   updatedAt DateTime @updatedAt
